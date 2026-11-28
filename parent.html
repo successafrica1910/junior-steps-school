@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Junior Steps Results</title>
+<meta name="theme-color" content="#1f3a93">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0b1122);--panel:light-dark(#fff,#131c36);--ink:light-dark(#13203f,#e8ecf7);--muted:light-dark(#5b6787,#9aa6c6);--line:light-dark(#dfe4f0,#26324f);--brand:light-dark(#1f3a93,#7d9bff);--bad:light-dark(#b3261e,#ff8a80)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,"Segoe UI",Roboto,system-ui,sans-serif}
+header{background:#1f3a93;color:#fff;padding:22px max(5vw,16px) 70px}
+header .in{max-width:720px;margin:auto;display:flex;gap:14px;align-items:center}
+header h1{margin:0;font-size:clamp(22px,5vw,30px);line-height:1.1}header p{margin:2px 0 0;opacity:.85}
+main{max-width:720px;margin:-50px auto 40px;padding:0 max(4vw,12px)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}
+label{display:block;font-size:14px;color:var(--muted);margin-bottom:12px}
+input{display:block;width:100%;margin-top:4px;font:inherit;font-size:17px;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px}
+button{font:inherit;font-weight:800;border:0;border-radius:10px;background:var(--brand);color:var(--panel);min-height:48px;padding:10px 18px;cursor:pointer;width:100%}
+button.ghost{background:transparent;color:var(--brand);border:1px solid var(--brand);width:auto}
+:focus-visible{outline:3px solid #f6b400;outline-offset:2px}
+.msg{padding:16px;border-radius:12px;border:2px dashed var(--bad);color:var(--bad)}
+.report h2{margin:0 0 2px;font-size:20px}.muted{color:var(--muted)}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--muted)}
+.n{text-align:right;white-space:nowrap}
+.big{font-size:28px;font-weight:800;line-height:1.1}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+@media print{header,form,.noprint{display:none!important}main{margin:0}.card{border:0}body{background:#fff;color:#000}}
+</style>
+</head>
+<body>
+<header><div class="in"><svg width="48" height="48" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 36 8v12c0 9-7 15-16 18C11 35 4 29 4 20V8z" fill="#f6b400"/><path d="M20 6 32 10.5V20c0 7-5.4 11.8-12 14.2C13.4 31.8 8 27 8 20v-9.5z" fill="#1f3a93"/><path d="M12 27h5v-4h5v-4h5v-4h-3" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div><h1 id="sn">Junior Steps Group of Schools</h1><p>Parent results portal</p></div></div></header>
+<main>
+<form class="card" id="f">
+  <label>Admission number<input id="adm" required autocomplete="off" placeholder="e.g. JS26-00012"></label>
+  <label>Parent code<input id="code" required autocomplete="off" autocapitalize="characters" placeholder="6 letters/numbers on your fee receipt"></label>
+  <button>View results</button>
+  <p class="muted" style="font-size:14px;margin-bottom:0">Results are available once school fees are fully paid and the school has published them. Lost your code? Ask the school office.</p>
+</form>
+<div id="out" aria-live="polite"></div>
+</main>
+<script>
+{
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const out = document.getElementById('out');
+const money = (v, c) => (c === 'USD' ? '$' : c + ' ') + Number(v).toFixed(2);
+document.getElementById('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  out.innerHTML = '<div class="card muted">Checking…</div>';
+  try {
+    const r = await fetch('api/parent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adm: document.getElementById('adm').value, code: document.getElementById('code').value }) });
+    const d = await r.json();
+    if (d.school && d.school.name) document.getElementById('sn').textContent = d.school.name;
+    if (d.error) { out.innerHTML = `<div class="card"><div class="msg">${esc(d.error)}</div></div>`; return; }
+    const who = `<div class="card"><div class="row"><div><h2 style="margin:0">${esc(d.learner)}</h2><span class="muted">${esc(d.admNo)} · ${esc(d.level)} ${esc(d.stream)}</span></div>${d.withheld ? '' : '<button class="ghost noprint" id="pr">Print / save PDF</button>'}</div></div>`;
+    if (d.withheld) { out.innerHTML = who + `<div class="card"><div class="msg">Results are held back because the school fees account has a balance of <b>${money(d.balance, d.currency)}</b>. Please settle the balance with the school bursar; results will show here as soon as the payment is recorded.</div></div>`; return; }
+    if (!d.reports.length) { out.innerHTML = who + '<div class="card muted">No results have been published for this learner yet.</div>'; return; }
+    out.innerHTML = who + d.reports.map(t => `<div class="card report"><div class="row"><div><h2>${t.year} Term ${t.term}</h2><span class="muted">Position in class: ${esc(t.position || '—')}</span></div>
+      <div style="text-align:right"><div class="big">${t.average == null ? '—' : t.average.toFixed(1) + '%'}</div><span class="muted">${esc(t.overall[0])} ${esc(t.overall[1])}</span></div></div>
+      <table><thead><tr><th>Subject</th><th class="n">Mark</th><th>${t.school === 'primary' ? 'Unit' : 'Grade'}</th><th>Comment</th></tr></thead><tbody>
+      ${t.subjects.map(s => `<tr><td>${esc(s.subject)}</td><td class="n">${esc(s.mark)}</td><td>${esc(s.grade)}</td><td>${esc(s.comment)}</td></tr>`).join('')}</tbody></table>
+      ${t.teacher ? `<p><b>Class teacher:</b> ${esc(t.teacher)}</p>` : ''}${t.head ? `<p><b>Head:</b> ${esc(t.head)}</p>` : ''}${t.nextTerm ? `<p><b>Next term begins:</b> ${esc(t.nextTerm)}</p>` : ''}</div>`).join('');
+    const pr = document.getElementById('pr'); pr && pr.addEventListener('click', () => { try { window.print(); } catch (x) { } });
+  } catch (err) {
+    out.innerHTML = '<div class="card"><div class="msg">Could not reach the school results service. Check your internet connection and try again.</div></div>';
+  }
+});
+}
+</script>
+</body>
+</html>

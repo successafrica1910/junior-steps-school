@@ -1,0 +1,20 @@
+# Render Blueprint: creates the Junior Steps server with a 1 GB disk for the school data.
+# Render reads this file automatically when you choose "New > Blueprint" and pick this repository.
+services:
+  - type: web
+    name: junior-steps
+    runtime: node
+    plan: starter            # always on; the free plan cannot keep data on a disk
+    region: frankfurt        # closest Render region to Zimbabwe
+    buildCommand: echo "No build step needed"
+    startCommand: node server.js
+    healthCheckPath: /index.html
+    envVars:
+      - key: SYNC_TOKEN
+        generateValue: true  # Render creates a long random token; copy it from the Environment tab
+      - key: DATA_DIR
+        value: /var/data
+    disk:
+      name: school-data
+      mountPath: /var/data
+      sizeGB: 1

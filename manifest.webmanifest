@@ -1,0 +1,19 @@
+{
+ "name": "Junior Steps School System",
+ "short_name": "Junior Steps",
+ "description": "Enrolment, fees, results and school records — works offline.",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#1f3a93",
+ "theme_color": "#1f3a93",
+ "icons": [
+  {
+   "src": "icons/icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any maskable"
+  }
+ ]
+}

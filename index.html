@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Junior Steps School System</title>
+<meta name="theme-color" content="#1f3a93">
+<meta name="description" content="Enrolment, fees, results and school records for Junior Steps Group of Schools. Works offline.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app"><p style="padding:40px;text-align:center">Loading Junior Steps School System…</p></div>
+<div id="print"></div>
+<!-- Core -->
+<script src="core.js"></script>
+<script src="demo.js"></script>
+<!-- Modules: add a line here for each new module (and list it in sw.js) -->
+<script src="modules/dashboard.js"></script>
+<script src="modules/students.js"></script>
+<script src="modules/finance.js"></script>
+<script src="modules/reports.js"></script>
+<script src="modules/academics.js"></script>
+<script src="modules/attendance.js"></script>
+<script src="modules/school.js"></script>
+<script src="modules/settings.js"></script>
+<script>App.start();</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "junior-steps-school-system",
+  "version": "1.2.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
