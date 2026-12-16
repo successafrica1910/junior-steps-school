@@ -59,9 +59,9 @@ const Students = {
       <label class="fit">School<select id="fs">${UI.opts([['', 'All'], ['primary', 'Primary (incl. ECD)'], ['secondary', 'Secondary']], F.school)}</select></label>
       <label class="fit">Grade / Form<select id="fl">${UI.opts([['', 'All'], ...S.levels.map(l => l.id)], F.level)}</select></label>
       <label class="fit">Status<select id="fst">${UI.opts([['active', 'Active'], ['all', 'All'], 'New', 'Returning', 'Transferred out', 'Withdrawn', 'Completed'], F.status)}</select></label>
-      <button class="btn" id="add">+ Enrol learner</button></div></div>
+      ${App.is('clerk') ? '<button class="btn" id="add">+ Enrol learner</button>' : ''}</div></div>
       <div class="card"><div class="row" style="margin-bottom:10px"><span class="muted">${rows.length} learners</span>
-      <button class="btn ghost sm fit" id="csv">Import list</button><button class="btn ghost sm fit" id="exp">Copy list</button><button class="btn ghost sm fit" id="promo">Year-end promotion</button></div>
+      ${App.is('clerk') ? '<button class="btn ghost sm fit" id="csv">Import list</button>' : ''}<button class="btn ghost sm fit" id="exp">Copy list</button>${App.is() ? '<button class="btn ghost sm fit" id="promo">Year-end promotion</button>' : ''}</div>
       ${rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Adm no.</th><th>Learner</th><th>Class</th><th>Age</th><th>Parent / phone</th><th>Status</th><th class="n">Balance</th></tr></thead><tbody>
       ${rows.map(s => { const b = Fin.balance(s.id); return `<tr class="click" data-id="${esc(s.id)}"><td>${esc(s.admNo)}</td><td><b>${esc(Stu.name(s))}</b></td><td>${esc(s.level)} ${esc(s.stream)}</td><td>${Fmt.age(s.dob)}</td><td>${esc(s.parentName)}<br><span class="muted">${esc(s.parentPhone)}</span></td><td><span class="pill">${esc(s.status)}</span></td><td class="n">${b > 0 ? `<span class="pill bad">${Fmt.money(b)}</span>` : '<span class="pill ok">Paid up</span>'}</td></tr>`; }).join('')}
       </tbody></table></div>` : '<div class="empty">No learners match. Use “Enrol learner” to add one.</div>'}</div>`;
@@ -70,10 +70,10 @@ const Students = {
     $('#fs', root).onchange = e => { F.school = e.target.value; re(); };
     $('#fl', root).onchange = e => { F.level = e.target.value; re(); };
     $('#fst', root).onchange = e => { F.status = e.target.value; re(); };
-    $('#add', root).onclick = () => this.edit();
-    $('#csv', root).onclick = () => this.importCsv();
+    $('#add', root) && ($('#add', root).onclick = () => this.edit());
+    $('#csv', root) && ($('#csv', root).onclick = () => this.importCsv());
     $('#exp', root).onclick = () => { const t = ['Adm no,First name,Surname,Gender,DOB,Grade/Form,Class,Status,Parent,Phone,Balance', ...rows.map(s => [s.admNo, s.firstName, s.surname, s.gender, s.dob, s.level, s.stream, s.status, s.parentName, s.parentPhone, Fin.balance(s.id)].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))].join('\n'); navigator.clipboard.writeText(t).then(() => UI.toast('List copied — paste into Excel'), () => UI.download('learners.csv', t, 'text/csv')); };
-    $('#promo', root).onclick = () => this.promote();
+    $('#promo', root) && ($('#promo', root).onclick = () => this.promote());
     $$('tr[data-id]', root).forEach(r => r.onclick = () => App.go('students', r.dataset.id));
   },
   importCsv() {
@@ -102,11 +102,11 @@ const Students = {
       (s.history = s.history || []).push({ year: S.year + 1, level: s.level, stream: s.stream, status: s.status });
       DB.put('students', s); n++;
     }
-    S.year += 1; S.term = 1; DB.saveSettings(); UI.toast(`${n} learners promoted to ${S.year}`); App.refresh();
+    S.year += 1; S.term = 1; DB.saveSettings(['year', 'term']); UI.toast(`${n} learners promoted to ${S.year}`); App.refresh();
   },
   profile(root, s, tab = 'details') {
     const tabs = [['details', 'Details'], ['fees', 'Fees & payments'], ['results', 'Results'], ...App.hooks.studentTabs.filter(m => App.can(m)).map(m => [m.id, m.studentTab.title])];
-    root.innerHTML = `<div class="row" style="margin-bottom:12px"><button class="btn ghost fit" id="back">← All learners</button><span></span><button class="btn ghost fit" id="ed">Edit</button><button class="btn ghost fit" id="rc">New parent code</button><button class="btn ghost fit" id="dl" style="color:var(--bad);border-color:var(--bad)">Delete</button></div>
+    root.innerHTML = `<div class="row" style="margin-bottom:12px"><button class="btn ghost fit" id="back">← All learners</button><span></span>${App.is('clerk') ? '<button class="btn ghost fit" id="ed">Edit</button><button class="btn ghost fit" id="rc">New parent code</button>' : ''}${App.is() ? '<button class="btn ghost fit" id="dl" style="color:var(--bad);border-color:var(--bad)">Delete</button>' : ''}</div>
       <div class="card"><h2 style="font-size:24px;margin:0">${esc(Stu.name(s))}</h2><p class="muted" style="margin:4px 0 0">${esc(s.admNo)} · ${esc(s.level)} ${esc(s.stream)} · ${esc(s.status)} · ${Fin.paidUp(s.id) ? '<span class="pill ok">Paid up</span>' : `<span class="pill bad">Owes ${Fmt.money(Fin.balance(s.id))}</span>`}</p></div><div id="pt"></div>`;
     const pt = $('#pt', root);
     const show = t => {
@@ -121,9 +121,10 @@ const Students = {
     };
     show(tab);
     $('#back', root).onclick = () => App.go('students');
+    if (!$('#ed', root)) { $('#dl', root) && ($('#dl', root).onclick = async () => { if (await UI.confirm('Delete learner', `Delete ${Stu.name(s)}? Their invoices and payments stay in the books.`, 'Delete')) { DB.del('students', s.id); App.go('students'); } }); return; }
     $('#ed', root).onclick = () => this.edit(s);
     $('#rc', root).onclick = async () => { if (await UI.confirm('New parent results code', 'Give this learner a new code? The old code will stop working (after the next sync for the online portal).', 'Create new code', false)) { s.portalCode = Portal.newCode(); DB.put('students', s); App.refresh(); } };
-    $('#dl', root).onclick = async () => { if (await UI.confirm('Delete learner', `Delete ${Stu.name(s)}? Their invoices and payments stay in the books. Usually it is better to set the status to Withdrawn or Transferred out.`, 'Delete')) { DB.del('students', s.id); App.go('students'); } };
+    $('#dl', root) && ($('#dl', root).onclick = async () => { if (await UI.confirm('Delete learner', `Delete ${Stu.name(s)}? Their invoices and payments stay in the books. Usually it is better to set the status to Withdrawn or Transferred out.`, 'Delete')) { DB.del('students', s.id); App.go('students'); } });
   }
 };
 App.register({

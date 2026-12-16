@@ -10,8 +10,8 @@ services:
     startCommand: node server.js
     healthCheckPath: /index.html
     envVars:
-      - key: SYNC_TOKEN
-        generateValue: true  # Render creates a long random token; copy it from the Environment tab
+      - key: SETUP_CODE
+        generateValue: true  # one-time code needed to create the first administrator on a brand-new server
       - key: DATA_DIR
         value: /var/data
     disk:

@@ -70,7 +70,7 @@ const Academics = {
       const list = this.classList(sel.level, sel.stream);
       w.innerHTML = `<div class="card"><h2>${esc(sel.subject)} — ${esc(sel.level)} ${esc(sel.stream)} · ${sel.year} Term ${sel.term}</h2>${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Learner</th><th class="n">Mark %</th><th>${sch === 'primary' ? 'Unit' : 'Grade'}</th><th>Comment</th></tr></thead><tbody>
         ${list.map(s => { const r = this.res(s.id, sel.year, sel.term).find(x => x.subject === sel.subject) || {}; return `<tr data-sid="${esc(s.id)}"><td>${esc(Stu.name(s))} <span class="muted">${esc(s.stream)}</span></td><td class="n"><input class="mk" type="number" min="0" max="100" value="${esc(r.mark)}" style="width:90px"></td><td class="gd">${esc(Grade(sch, r.mark)[0])}</td><td><input class="cm" value="${esc(r.comment)}" style="width:100%"></td></tr>`; }).join('')}
-        </tbody></table></div><div class="row" style="margin-top:12px"><span class="muted">Marks save when you press Save. Grades follow the ${sch} grading scale in Settings.</span><button class="btn fit" id="sv">Save marks</button></div>` : '<div class="empty">No active learners in this class.</div>'}</div>`;
+        </tbody></table></div><div class="row" style="margin-top:12px"><span class="muted">${this.isPublished(sel.year, sel.term, sch) ? (App.is() ? 'These results are published: any change you save is flagged and recorded.' : 'These results are published and locked. Ask an administrator if a mark is wrong.') : 'Marks save when you press Save. Grades follow the ' + sch + ' grading scale in Settings.'}</span>${!this.isPublished(sel.year, sel.term, sch) || App.is() ? '<button class="btn fit" id="sv">Save marks</button>' : ''}</div>` : '<div class="empty">No active learners in this class.</div>'}</div>`;
       $$('.mk', w).forEach(i => i.oninput = () => { i.closest('tr').querySelector('.gd').textContent = Grade(sch, i.value)[0]; });
       const sv = $('#sv', w); sv && (sv.onclick = () => {
         let n = 0; $$('tr[data-sid]', w).forEach(tr => {
@@ -98,7 +98,7 @@ const Academics = {
         <div class="card"><h2>Parent portal — results lookup</h2><p class="muted">Parents enter the admission number and the private parent code (printed on fee receipts and on the learner's profile). Online, parents use parent.html on their phones. Only published results for paid-up learners are shown.</p>
         <form class="form" id="pl"><label>Admission no.<input name="adm" required></label><label>Parent code<input name="code" required autocapitalize="characters"></label>
         <label>Year<input name="y" type="number" value="${S.year}"></label><label>Term<select name="t">${UI.opts([1, 2, 3], S.term)}</select></label><div class="full"><button class="btn">View results</button></div></form><div id="plr" style="margin-top:12px"></div></div></div>`;
-      $$('[data-pub]', c).forEach(bt => bt.onclick = () => { const k = this.key(...bt.dataset.pub.split('|'), sch); S.published[k] = !S.published[k]; DB.saveSettings(); this.render(root); });
+      $$('[data-pub]', c).forEach(bt => bt.onclick = () => { const k = this.key(...bt.dataset.pub.split('|'), sch); S.published[k] = !S.published[k]; DB.saveSettings(['published']); this.render(root); });
       $('#pl', c).onsubmit = e => {
         e.preventDefault(); const f = UI.formData(e.target), out = $('#plr', c);
         const s = DB.all('students').find(x => (x.admNo || '').toLowerCase() === f.adm.toLowerCase() && (x.portalCode || '').toUpperCase() === f.code.toUpperCase());
