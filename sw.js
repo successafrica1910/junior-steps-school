@@ -1,5 +1,5 @@
 /* Offline cache. Bump VERSION whenever you change any file so devices pick up the update. */
-const VERSION = 'jss-v4';
+const VERSION = 'jss-v5';
 const FILES = ['./', 'index.html', 'app.css', 'core.js', 'start.js', 'manifest.webmanifest', 'icons/icon.svg',
   'modules/dashboard.js', 'modules/students.js', 'modules/finance.js', 'modules/reports.js', 'modules/audit.js', 'modules/academics.js', 'modules/attendance.js', 'modules/school.js', 'modules/settings.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));

@@ -13,7 +13,7 @@ const uid = () => Date.now().toString(36) + Array.from(rnd(6), b => b.toString(3
 const today = () => { const d = new Date(Date.now() + 2 * 3600e3); return d.toISOString().slice(0, 10); }; // Zimbabwe date (UTC+2)
 const num = v => Math.round((parseFloat(v) || 0) * 100) / 100;
 const API = location.origin + '/api';
-const VERSION = '2.0.0';
+const VERSION = '2.0.1';
 
 /* ---------- defaults until the server's settings arrive ---------- */
 const DEFAULT_LEVELS = [
@@ -129,7 +129,7 @@ const Sync = {
   soon() { clearTimeout(this.t); this.t = setTimeout(() => this.run(true), 2500); },
   async run(quiet) {
     if (this.busy || !App.user) return; if (!navigator.onLine) { quiet || UI.toast('Offline — your changes are safe on this device and will be sent later'); return; }
-    this.busy = true; App.status('Syncing…'); let refused = 0, sent = 0;
+    this.busy = true; App.status('Syncing…'); let refused = 0, sent = 0, changed = false;
     try {
       const usersWithWork = [...new Set(DB.outbox.map(o => o.user))].filter(u => u && u !== App.user.username);
       for (const un of [App.user.username, ...usersWithWork]) { // changes are always sent with the session of the person who made them
@@ -152,23 +152,27 @@ const Sync = {
           }
         }
         DB.outbox = DB.outbox.filter(o => !done.has(o.opId));
-        this.apply(d); if (un === App.user.username && d.me) { Object.assign(App.user, { role: d.me.role, name: d.me.name, mustChange: d.me.mustChange }); DB.auth.users[un].role = d.me.role; }
+        if (this.apply(d)) changed = true;
+        if (un === App.user.username && d.me) { if (d.me.role !== App.user.role || d.me.name !== App.user.name) changed = true; Object.assign(App.user, { role: d.me.role, name: d.me.name, mustChange: d.me.mustChange }); DB.auth.users[un].role = d.me.role; }
         if (d.device) { DB.device.code = d.device.code; for (const [k, v] of Object.entries(d.device.counters || {})) DB.device.counters[k] = Math.max(DB.device.counters[k] || 0, v); DB.flush('device'); }
       }
       DB.rejected = DB.rejected.slice(0, 300); DB.meta.lastSync = new Date().toISOString();
       await DB._saveChange(); DB.flush('meta'); DB.flush('rejected'); DB.flush('auth');
+      if (refused) changed = true;
       if (refused) UI.toast(refused + ' change(s) were refused by the server — see Settings → Sync & backup');
       else if (!quiet) UI.toast('Sync complete');
       if (DB.outbox.some(o => o.user === App.user.username)) this.soon();
     } catch (e) { quiet || UI.toast('Sync failed: ' + e.message + '. Your changes are safe on this device.'); }
-    this.busy = false; App.status(); App.refresh(true);
+    this.busy = false; App.status(); App.refresh(true, changed);
   },
   apply(d) {
     const pendingIds = new Set(DB.outbox.filter(o => o.kind === 'put').map(o => o.c + ':' + o.rec.id));
-    for (const [c, list] of Object.entries(d.changes || {})) { for (const r of list) if (!pendingIds.has(c + ':' + r.id)) DB._local(c, r); DB.flush(c); }
-    if (d.settings && !DB.outbox.some(o => o.kind === 'settings')) { DB.settings = Object.assign(defaultSettings(), d.settings); DB.flush('settings'); }
-    if (d.meta) DB.meta.closedThrough = d.meta.closedThrough;
+    let changed = false;
+    for (const [c, list] of Object.entries(d.changes || {})) { for (const r of list) if (!pendingIds.has(c + ':' + r.id)) { DB._local(c, r); changed = true; } DB.flush(c); }
+    if (d.settings && !DB.outbox.some(o => o.kind === 'settings')) { DB.settings = Object.assign(defaultSettings(), d.settings); DB.flush('settings'); changed = true; }
+    if (d.meta && d.meta.closedThrough !== DB.meta.closedThrough) { DB.meta.closedThrough = d.meta.closedThrough; changed = true; }
     DB.meta.seq = Math.max(DB.meta.seq, d.seq || 0);
+    return changed;
   }
 };
 
@@ -272,6 +276,9 @@ const App = {
     addEventListener('hashchange', () => App.refresh());
     addEventListener('beforeunload', e => { if (DB.pending() && !navigator.onLine) { e.preventDefault(); e.returnValue = ''; } });
     ['pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, () => { App.last = Date.now(); }, { passive: true }));
+    ['input', 'change'].forEach(ev => document.addEventListener(ev, e => { const page = $('#page'); if (page && e.target && e.target.isConnected && page.contains(e.target) && e.target.matches('input,textarea,select') && e.isTrusted !== false) App.dirty = true; }, true));
+    document.addEventListener('click', e => { const page = $('#page'); if (page && e.target.closest && e.target.closest('button') && page.contains(e.target)) setTimeout(() => { App.dirty = false; if (App.later) App.refresh(true); }, 400); }, true); // saving or moving on ends typing
+    addEventListener('focusout', () => setTimeout(() => { if (App.later && !App.dirty) App.refresh(true); }, 300));
     setInterval(() => { if (App.user && !App.locked && Date.now() - App.last > 10 * 60e3) { App.locked = true; App.refresh(); } }, 30e3);
     setInterval(() => Sync.run(true), 60e3);
     const cur = DB.auth.current && DB.auth.users[DB.auth.current];
@@ -280,9 +287,14 @@ const App = {
     this.refresh(); if (App.user && !App.locked) Sync.run(true);
   },
   status(text) { const c = $('#net'); if (!c) return; const on = navigator.onLine, n = DB.pending(); c.className = 'chip' + (on ? '' : ' off'); c.innerHTML = `<span class="dot"></span>${esc(text || (on ? (n ? n + ' change(s) waiting to sync' : 'Online · all saved') : 'Offline — ' + (n ? n + ' change(s) saved here' : 'saving on this device')))}`; },
-  refresh(fromSync) {
+  editing() { const a = document.activeElement, page = $('#page'); return App.dirty || !!(page && a && page.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); },
+  refresh(fromSync, changed) {
     const root = $('#app');
-    if (fromSync && (!App.user || App.locked || $('.modal'))) { App.status(); return; } // don't disturb open forms
+    if (fromSync) { // after a sync: redraw only when something new arrived, and never while the person is typing or a window is open
+      if (changed) App.later = true;
+      if (!App.later || !App.user || App.locked || $('.modal') || App.editing()) { App.status(); return; }
+    }
+    App.later = false; App.dirty = false;
     if (!App.ready && !App.user) return Setup.render(root);
     if (!App.user) return Login.render(root);
     if (App.locked) return Lock.render(root);
@@ -299,7 +311,7 @@ const App = {
     $('#logout').onclick = async e => { e.preventDefault(); if (DB.pending() && !await UI.confirm('Sign out', `${DB.pending()} change(s) are not on the server yet. They stay safe on this device and are sent the next time you sign in here.`, 'Sign out')) return; await Auth.signOut(); location.hash = ''; App.refresh(); };
     $('#lockme').onclick = e => { e.preventDefault(); App.locked = true; App.refresh(); };
     this.status();
-    try { mod.render($('#page'), rest.join('-')); } catch (e) { console.error(e); $('#page').innerHTML = `<div class="card lock">This section hit an error: ${esc(e.message)}</div>`; }
+    try { mod.render($('#page'), rest.join('-')); App.dirty = false; } catch (e) { console.error(e); $('#page').innerHTML = `<div class="card lock">This section hit an error: ${esc(e.message)}</div>`; }
   }
 };
 
